@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+backend/data/uploads/
+backend/data/seed_data.json
+
+# Node / Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.env.local
+
+# AWS SAM / Build
+.aws-sam/
+samconfig.toml
+
+# Load test results
+loadtest/results*.csv
+loadtest/results*.html

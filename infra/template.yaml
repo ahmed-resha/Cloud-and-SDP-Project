@@ -1,0 +1,509 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  Nova Campus Club - University Club Website & Serverless CMS.
+  Provisions private S3 + CloudFront OAC + SPA Router Function, Cognito Auth, throttled HTTP API Gateway,
+  Python 3.12 ARM64 Lambda, DynamoDB On-Demand tables (with SlugIndex GSI), separate Subscriber & Ops SNS Topics,
+  SSM CloudFront ID parameter (no circular dependency), and CloudWatch Dashboard + Alarms.
+
+Parameters:
+  EnvironmentName:
+    Type: String
+    Default: prod
+    AllowedValues: [dev, staging, prod]
+  AlertEmail:
+    Type: String
+    Default: ""
+    Description: Optional admin email subscribed to operational CloudWatch alarms.
+
+Conditions:
+  HasAlertEmail: !Not [!Equals [!Ref AlertEmail, ""]]
+
+Globals:
+  Function:
+    Runtime: python3.12
+    Architectures:
+      - arm64
+    Timeout: 15
+    MemorySize: 256
+
+Resources:
+  # ---------------------------------------------------------------------------
+  # 1. Object Storage (Private, Encrypted S3 for Static SPA + Cover Media)
+  # ---------------------------------------------------------------------------
+  FrontendAndMediaBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      CorsConfiguration:
+        CorsRules:
+          - AllowedHeaders: ["*"]
+            AllowedMethods: [GET, PUT, HEAD]
+            AllowedOrigins: ["*"]
+            MaxAge: 3000
+
+  CloudFrontOriginAccessControl:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub "${AWS::StackName}-s3-oac"
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+
+  FrontendBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref FrontendAndMediaBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: AllowCloudFrontServicePrincipalReadOnly
+            Effect: Allow
+            Principal:
+              Service: cloudfront.amazonaws.com
+            Action: s3:GetObject
+            Resource: !Sub "${FrontendAndMediaBucket.Arn}/*"
+            Condition:
+              StringEquals:
+                AWS:SourceArn: !Sub "arn:aws:cloudfront::${AWS::AccountId}:distribution/${ClubDistribution}"
+
+  # ---------------------------------------------------------------------------
+  # 2. Authentication (Amazon Cognito User Pool for Club Officers)
+  # ---------------------------------------------------------------------------
+  AdminUserPool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolName: !Sub "${AWS::StackName}-admins"
+      AutoVerifiedAttributes: [email]
+      UsernameAttributes: [email]
+      Policies:
+        PasswordPolicy:
+          MinimumLength: 8
+          RequireUppercase: true
+          RequireLowercase: true
+          RequireNumbers: true
+          RequireSymbols: false
+
+  AdminUserPoolClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      ClientName: !Sub "${AWS::StackName}-web-client"
+      UserPoolId: !Ref AdminUserPool
+      GenerateSecret: false
+      ExplicitAuthFlows:
+        - ALLOW_USER_PASSWORD_AUTH
+        - ALLOW_USER_SRP_AUTH
+        - ALLOW_REFRESH_TOKEN_AUTH
+
+  # ---------------------------------------------------------------------------
+  # 3. Database (DynamoDB On-Demand with Encryption at Rest + SlugIndex GSI)
+  # ---------------------------------------------------------------------------
+  ClubContentTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub "${AWS::StackName}-content"
+      BillingMode: PAY_PER_REQUEST
+      SSESpecification:
+        SSEEnabled: true
+      AttributeDefinitions:
+        - AttributeName: id
+          AttributeType: S
+        - AttributeName: status
+          AttributeType: S
+        - AttributeName: created_at
+          AttributeType: S
+        - AttributeName: slug
+          AttributeType: S
+      KeySchema:
+        - AttributeName: id
+          KeyType: HASH
+      GlobalSecondaryIndexes:
+        - IndexName: StatusCreatedAtIndex
+          KeySchema:
+            - AttributeName: status
+              KeyType: HASH
+            - AttributeName: created_at
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+        - IndexName: SlugIndex
+          KeySchema:
+            - AttributeName: slug
+              KeyType: HASH
+          Projection:
+            ProjectionType: ALL
+
+  ClubAuditTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub "${AWS::StackName}-audit"
+      BillingMode: PAY_PER_REQUEST
+      SSESpecification:
+        SSEEnabled: true
+      AttributeDefinitions:
+        - AttributeName: audit_id
+          AttributeType: S
+        - AttributeName: entity_type
+          AttributeType: S
+        - AttributeName: timestamp
+          AttributeType: S
+      KeySchema:
+        - AttributeName: audit_id
+          KeyType: HASH
+      GlobalSecondaryIndexes:
+        - IndexName: EntityTimestampIndex
+          KeySchema:
+            - AttributeName: entity_type
+              KeyType: HASH
+            - AttributeName: timestamp
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+
+  # ---------------------------------------------------------------------------
+  # 4. Notifications (Dedicated Topics: Public Subscribers vs Internal Ops Alarms)
+  # ---------------------------------------------------------------------------
+  ClubUpdatesTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      DisplayName: "Nova Campus Club News & Events"
+
+  ClubOpsAlertsTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      DisplayName: "Nova Campus Club Operational Alarms"
+
+  AdminAlertEmailSubscription:
+    Type: AWS::SNS::Subscription
+    Condition: HasAlertEmail
+    Properties:
+      TopicArn: !Ref ClubOpsAlertsTopic
+      Protocol: email
+      Endpoint: !Ref AlertEmail
+
+  # ---------------------------------------------------------------------------
+  # 5. Serverless API (Throttled HTTP API Gateway + Python 3.12 OOP Lambda)
+  # ---------------------------------------------------------------------------
+  ClubHttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      StageName: $default
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 50
+        ThrottlingRateLimit: 25
+      CorsConfiguration:
+        AllowOrigins: ["*"]
+        AllowHeaders: ["Content-Type", "Authorization"]
+        AllowMethods: [GET, POST, PUT, DELETE, OPTIONS]
+      Auth:
+        Authorizers:
+          CognitoAuthorizer:
+            IdentitySource: "$request.header.Authorization"
+            JwtConfiguration:
+              issuer: !Sub "https://cognito-idp.${AWS::Region}.amazonaws.com/${AdminUserPool}"
+              audience:
+                - !Ref AdminUserPoolClient
+
+  CmsApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../backend/
+      Handler: src.lambda_handler.lambda_handler
+      Description: OOP Python 3.12 CMS engine implementing Singleton, Factory, Strategy, Observer, and Decorator.
+      Environment:
+        Variables:
+          CMS_ENV: !Ref EnvironmentName
+          CMS_STORAGE_MODE: dynamodb
+          CONTENT_TABLE_NAME: !Ref ClubContentTable
+          AUDIT_TABLE_NAME: !Ref ClubAuditTable
+          MEDIA_BUCKET_NAME: !Ref FrontendAndMediaBucket
+          SNS_TOPIC_ARN: !Ref ClubUpdatesTopic
+          COGNITO_USER_POOL_ID: !Ref AdminUserPool
+          CLOUDFRONT_SSM_PARAM: !Sub "/${AWS::StackName}/cloudfront-distribution-id"
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref ClubContentTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref ClubAuditTable
+        - Statement:
+            - Effect: Allow
+              Action:
+                - s3:PutObject
+                - s3:GetObject
+              Resource: !Sub "${FrontendAndMediaBucket.Arn}/media/*"
+            - Effect: Allow
+              Action:
+                - sns:Publish
+                - sns:Subscribe
+                - sns:GetTopicAttributes
+              Resource: !Ref ClubUpdatesTopic
+            - Effect: Allow
+              Action:
+                - ssm:GetParameter
+              Resource: !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/${AWS::StackName}/cloudfront-distribution-id"
+            - Effect: Allow
+              Action:
+                - cloudfront:CreateInvalidation
+              Resource: !Sub "arn:aws:cloudfront::${AWS::AccountId}:distribution/*"
+            - Effect: Allow
+              Action:
+                - cloudwatch:PutMetricData
+              Resource: "*"
+              Condition:
+                StringEquals:
+                  cloudwatch:Namespace: CloudClubCMS
+      Events:
+        HealthCheck:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ClubHttpApi
+            Path: /api/health
+            Method: GET
+        ListPublic:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ClubHttpApi
+            Path: /api/content
+            Method: GET
+        GetPublic:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ClubHttpApi
+            Path: /api/content/{identifier}
+            Method: GET
+        Subscribe:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ClubHttpApi
+            Path: /api/subscribe
+            Method: POST
+        AdminList:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ClubHttpApi
+            Path: /api/admin/content
+            Method: GET
+            Auth:
+              Authorizer: CognitoAuthorizer
+        AdminCreate:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ClubHttpApi
+            Path: /api/admin/content
+            Method: POST
+            Auth:
+              Authorizer: CognitoAuthorizer
+        AdminUpdate:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ClubHttpApi
+            Path: /api/admin/content/{id}
+            Method: PUT
+            Auth:
+              Authorizer: CognitoAuthorizer
+        AdminDelete:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ClubHttpApi
+            Path: /api/admin/content/{id}
+            Method: DELETE
+            Auth:
+              Authorizer: CognitoAuthorizer
+        AdminPresign:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ClubHttpApi
+            Path: /api/admin/uploads/presign
+            Method: POST
+            Auth:
+              Authorizer: CognitoAuthorizer
+
+  # ---------------------------------------------------------------------------
+  # 6. Content Delivery Network (CloudFront + SPA Viewer-Request Router)
+  # ---------------------------------------------------------------------------
+  SpaRoutingFunction:
+    Type: AWS::CloudFront::Function
+    Properties:
+      Name: !Sub "${AWS::StackName}-spa-router"
+      AutoPublish: true
+      FunctionConfig:
+        Comment: Rewrite extensionless SPA routes to /index.html without masking /api/* or /media/* 404s
+        Runtime: cloudfront-js-2.0
+      FunctionCode: |
+        function handler(event) {
+          var request = event.request;
+          var uri = request.uri;
+          if (uri.startsWith('/api/') || uri.startsWith('/media/') || uri.startsWith('/images/') || uri.includes('.')) {
+            return request;
+          }
+          request.uri = '/index.html';
+          return request;
+        }
+
+  ClubDistribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        DefaultRootObject: index.html
+        HttpVersion: http2
+        Origins:
+          - Id: S3StaticOrigin
+            DomainName: !GetAtt FrontendAndMediaBucket.RegionalDomainName
+            OriginAccessControlId: !GetAtt CloudFrontOriginAccessControl.Id
+            S3OriginConfig:
+              OriginAccessIdentity: ""
+          - Id: ApiGatewayOrigin
+            DomainName: !Sub "${ClubHttpApi}.execute-api.${AWS::Region}.amazonaws.com"
+            CustomOriginConfig:
+              HTTPSPort: 443
+              OriginProtocolPolicy: https-only
+              OriginSSLProtocols: [TLSv1.2]
+        DefaultCacheBehavior:
+          TargetOriginId: S3StaticOrigin
+          ViewerProtocolPolicy: redirect-to-https
+          AllowedMethods: [GET, HEAD, OPTIONS]
+          CachedMethods: [GET, HEAD]
+          Compress: true
+          CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
+          FunctionAssociations:
+            - EventType: viewer-request
+              FunctionARN: !GetAtt SpaRoutingFunction.FunctionARN
+        CacheBehaviors:
+          - PathPattern: /api/*
+            TargetOriginId: ApiGatewayOrigin
+            ViewerProtocolPolicy: redirect-to-https
+            AllowedMethods: [GET, HEAD, OPTIONS, PUT, POST, PATCH, DELETE]
+            CachedMethods: [GET, HEAD]
+            CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+            OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac
+
+  CloudFrontDistributionIdParam:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: !Sub "/${AWS::StackName}/cloudfront-distribution-id"
+      Type: String
+      Value: !Ref ClubDistribution
+
+  # ---------------------------------------------------------------------------
+  # 7. Observability (CloudWatch Dashboard & Operational Alarms)
+  # ---------------------------------------------------------------------------
+  LambdaErrorsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub "${AWS::StackName}-lambda-errors"
+      AlarmDescription: Triggers when CMS Lambda encounters >= 3 errors within 5 minutes.
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref CmsApiFunction
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 3
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions:
+        - !Ref ClubOpsAlertsTopic
+
+  LambdaP95LatencyAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub "${AWS::StackName}-lambda-p95-latency"
+      AlarmDescription: Triggers when Lambda p95 duration exceeds 2500ms.
+      Namespace: AWS/Lambda
+      MetricName: Duration
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref CmsApiFunction
+      ExtendedStatistic: p95
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 2500
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions:
+        - !Ref ClubOpsAlertsTopic
+
+  ClubCmsOperationsDashboard:
+    Type: AWS::CloudWatch::Dashboard
+    Properties:
+      DashboardName: !Sub "${AWS::StackName}-operations"
+      DashboardBody: !Sub |
+        {
+          "widgets": [
+            {
+              "type": "metric",
+              "x": 0, "y": 0, "width": 12, "height": 6,
+              "properties": {
+                "title": "Lambda Invocations & Errors",
+                "region": "${AWS::Region}",
+                "metrics": [
+                  ["AWS/Lambda", "Invocations", "FunctionName", "${CmsApiFunction}", {"stat": "Sum"}],
+                  [".", "Errors", ".", ".", {"stat": "Sum", "color": "#d62728"}]
+                ]
+              }
+            },
+            {
+              "type": "metric",
+              "x": 12, "y": 0, "width": 12, "height": 6,
+              "properties": {
+                "title": "Lambda Latency (p50 vs p95 ms)",
+                "region": "${AWS::Region}",
+                "metrics": [
+                  ["AWS/Lambda", "Duration", "FunctionName", "${CmsApiFunction}", {"stat": "p50"}],
+                  [".", ".", ".", ".", {"stat": "p95"}]
+                ]
+              }
+            },
+            {
+              "type": "metric",
+              "x": 0, "y": 6, "width": 24, "height": 6,
+              "properties": {
+                "title": "Observer Pattern Custom Metrics (Publish / Delete Events)",
+                "region": "${AWS::Region}",
+                "metrics": [
+                  ["CloudClubCMS", "ContentLifecycleEvents", "Action", "PUBLISHED", {"stat": "Sum"}],
+                  ["...", "CREATED", {"stat": "Sum"}],
+                  ["...", "DELETED", {"stat": "Sum"}]
+                ]
+              }
+            }
+          ]
+        }
+
+Outputs:
+  CloudFrontUrl:
+    Description: Public HTTPS URL for the Static Website & Serverless CMS
+    Value: !Sub "https://${ClubDistribution.DomainName}"
+  ApiEndpoint:
+    Description: API Gateway HTTP API endpoint
+    Value: !Sub "https://${ClubHttpApi}.execute-api.${AWS::Region}.amazonaws.com"
+  FrontendBucketName:
+    Description: Private S3 bucket storing static frontend assets and /media/ uploads
+    Value: !Ref FrontendAndMediaBucket
+  CloudFrontDistributionId:
+    Description: CloudFront Distribution ID for cache invalidation
+    Value: !Ref ClubDistribution
+  CognitoUserPoolId:
+    Description: Cognito User Pool ID for creating admin users
+    Value: !Ref AdminUserPool
+  CognitoClientId:
+    Description: Cognito App Client ID for frontend VITE_COGNITO_CLIENT_ID
+    Value: !Ref AdminUserPoolClient
+  SnsTopicArn:
+    Description: Public SNS Topic ARN for subscriber notifications
+    Value: !Ref ClubUpdatesTopic
+  OpsAlertsTopicArn:
+    Description: Operational SNS Topic ARN for CloudWatch Alarms
+    Value: !Ref ClubOpsAlertsTopic

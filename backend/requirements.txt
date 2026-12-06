@@ -1,0 +1,3 @@
+# AWS Lambda Python 3.12 runtime already provides boto3/botocore.
+# Keeping requirements.txt free of boto3 avoids ~80 MB deployment package bloat.
+# See backend/requirements-dev.txt for local development & CI test dependencies.

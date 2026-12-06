@@ -1,0 +1,131 @@
+name: Verify & Deploy Nova Campus Club CMS
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Backend Pattern Tests & Frontend Static Build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install backend test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r backend/requirements-dev.txt
+
+      - name: Run Python OOP & Lambda API tests
+        run: pytest backend/tests -v
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies & verify production build
+        run: |
+          cd frontend
+          npm ci
+          npm run build
+
+  deploy:
+    name: Deploy SAM Backend & Sync Static S3 + CloudFront
+    needs: verify
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push' && vars.ENABLE_AWS_DEPLOY == 'true'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: deploy-${{ github.ref }}
+      cancel-in-progress: false
+    env:
+      AWS_REGION: ${{ secrets.AWS_REGION || 'us-east-1' }}
+      STACK_NAME: ${{ vars.SAM_STACK_NAME || 'nova-club-cms-prod' }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Setup SAM CLI
+        uses: aws-actions/setup-sam@v2
+        with:
+          use-installer: true
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: SAM Build & Deploy Serverless Backend + Infrastructure
+        env:
+          ALERT_EMAIL: ${{ secrets.ALERT_EMAIL }}
+        run: |
+          sam build -t infra/template.yaml
+          PARAMS=("EnvironmentName=prod")
+          if [ -n "$ALERT_EMAIL" ]; then
+            PARAMS+=("AlertEmail=$ALERT_EMAIL")
+          fi
+          sam deploy \
+            --stack-name "$STACK_NAME" \
+            --resolve-s3 \
+            --capabilities CAPABILITY_IAM \
+            --no-confirm-changeset \
+            --no-fail-on-empty-changeset \
+            --parameter-overrides "${PARAMS[@]}"
+
+      - name: Fetch Stack Outputs & Build Production Static Frontend
+        run: |
+          read -r BUCKET DIST_ID CLIENT_ID CF_URL <<< "$(aws cloudformation describe-stacks \
+            --stack-name "$STACK_NAME" \
+            --query "Stacks[0].Outputs[?OutputKey=='FrontendBucketName'||OutputKey=='CloudFrontDistributionId'||OutputKey=='CognitoClientId'||OutputKey=='CloudFrontUrl'] | sort_by(@, &OutputKey) | [].[OutputValue]" \
+            --output text | tr '\n' ' ')"
+
+          # Fetch explicitly by key to avoid sort-order assumptions
+          BUCKET=$(aws cloudformation describe-stacks --stack-name "$STACK_NAME" --query "Stacks[0].Outputs[?OutputKey=='FrontendBucketName'].OutputValue" --output text)
+          DIST_ID=$(aws cloudformation describe-stacks --stack-name "$STACK_NAME" --query "Stacks[0].Outputs[?OutputKey=='CloudFrontDistributionId'].OutputValue" --output text)
+          CLIENT_ID=$(aws cloudformation describe-stacks --stack-name "$STACK_NAME" --query "Stacks[0].Outputs[?OutputKey=='CognitoClientId'].OutputValue" --output text)
+          CF_URL=$(aws cloudformation describe-stacks --stack-name "$STACK_NAME" --query "Stacks[0].Outputs[?OutputKey=='CloudFrontUrl'].OutputValue" --output text)
+
+          echo "BUCKET=$BUCKET" >> "$GITHUB_ENV"
+          echo "DIST_ID=$DIST_ID" >> "$GITHUB_ENV"
+          echo "CF_URL=$CF_URL" >> "$GITHUB_ENV"
+
+          cd frontend
+          npm ci
+          VITE_API_BASE_URL=/api \
+          VITE_AUTH_MODE=cognito \
+          VITE_COGNITO_REGION="$AWS_REGION" \
+          VITE_COGNITO_CLIENT_ID="$CLIENT_ID" \
+          npm run build
+
+      - name: Sync Static Frontend to Private S3 & Invalidate CloudFront CDN
+        run: |
+          aws s3 sync frontend/dist "s3://$BUCKET" --delete --exclude "media/*"
+          aws cloudfront create-invalidation --distribution-id "$DIST_ID" --paths "/*"
+          echo "Deployed live at: $CF_URL"
