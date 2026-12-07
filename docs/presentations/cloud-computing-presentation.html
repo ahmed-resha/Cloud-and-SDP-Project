@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SET 472 Cloud Computing — Nova Campus Club Serverless CMS</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #070b16;
+      --surface: #10172a;
+      --surface-2: #18223d;
+      --border: rgba(148, 163, 184, 0.22);
+      --fg: #f8fafc;
+      --fg-muted: #94a3b8;
+      --ecu-red: #dc2626;
+      --accent: #06b6d4;
+      --emerald: #10b981;
+      --amber: #f59e0b;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: #03060c;
+      color: var(--fg);
+      font-family: "DM Sans", system-ui, sans-serif;
+      overflow: hidden;
+      height: 100vh;
+    }
+
+    .progress-bar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      height: 4px;
+      background: linear-gradient(90deg, var(--ecu-red), var(--accent));
+      transition: width 0.3s ease;
+      z-index: 1000;
+    }
+
+    .slide-deck {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: var(--bg);
+    }
+
+    @media (min-width: 769px) {
+      .slide-deck {
+        max-width: calc(100vh * 16 / 9);
+        max-height: calc(100vw * 9 / 16);
+        margin: auto;
+        position: absolute;
+        inset: 0;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        box-shadow: 0 24px 80px rgba(0, 0, 0, 0.65);
+      }
+    }
+
+    .slide-header-brand {
+      position: absolute;
+      top: 20px;
+      left: 36px;
+      right: 36px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      z-index: 20;
+      pointer-events: none;
+    }
+
+    .ecu-pill {
+      background: #ffffff;
+      padding: 6px 12px;
+      border-radius: 10px;
+      display: inline-flex;
+      align-items: center;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+    }
+
+    .ecu-pill img {
+      height: 28px;
+      width: auto;
+      display: block;
+    }
+
+    .course-tag {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--accent);
+      background: rgba(6, 182, 212, 0.12);
+      border: 1px solid rgba(6, 182, 212, 0.35);
+      padding: 6px 12px;
+      border-radius: 999px;
+    }
+
+    .slide {
+      position: absolute;
+      inset: 0;
+      padding: 78px 48px 68px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.35s ease;
+      background:
+        radial-gradient(circle at 10% 15%, rgba(220, 38, 38, 0.12), transparent 40%),
+        radial-gradient(circle at 90% 85%, rgba(6, 182, 212, 0.14), transparent 45%),
+        var(--bg);
+      overflow-y: auto;
+    }
+
+    .slide.active { opacity: 1; visibility: visible; }
+
+    h1, h2, h3 { font-family: "Outfit", sans-serif; }
+
+    .hero-title {
+      font-size: clamp(28px, 4.2vw, 54px);
+      font-weight: 800;
+      line-height: 1.1;
+      background: linear-gradient(135deg, #ffffff 30%, #38bdf8 80%, #f87171 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 12px;
+    }
+
+    .slide-heading {
+      font-size: clamp(24px, 3vw, 38px);
+      font-weight: 700;
+      margin-bottom: 8px;
+      color: #fff;
+    }
+
+    .subtitle {
+      font-size: clamp(14px, 1.5vw, 18px);
+      color: var(--fg-muted);
+      margin-bottom: 24px;
+      max-width: 780px;
+    }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; align-items: stretch; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .card-accent-cyan { border-top: 3px solid var(--accent); }
+    .card-accent-red { border-top: 3px solid var(--ecu-red); }
+    .card-accent-green { border-top: 3px solid var(--emerald); }
+    .card-accent-amber { border-top: 3px solid var(--amber); }
+
+    .card h3 { font-size: 16px; font-weight: 700; color: #fff; }
+    .card p, .card li { font-size: 13.5px; color: var(--fg-muted); line-height: 1.5; }
+    .card ul { padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+
+    .mono { font-family: "JetBrains Mono", monospace; font-size: 12px; color: var(--accent); }
+
+    .roster-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 10px;
+      margin-top: 20px;
+    }
+
+    .roster-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      text-align: center;
+    }
+
+    .roster-card strong { display: block; font-size: 13px; color: #fff; margin-bottom: 4px; }
+    .roster-card span { font-family: "JetBrains Mono", monospace; font-size: 11.5px; color: var(--accent); }
+
+    .kpi-value { font-family: "Outfit", sans-serif; font-size: 30px; font-weight: 800; color: #fff; }
+
+    .chart-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      height: 290px;
+      position: relative;
+    }
+
+    .flow-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .flow-node {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #fff;
+    }
+
+    .flow-arrow { color: var(--accent); font-weight: 700; font-size: 16px; }
+
+    .nav-controls {
+      position: absolute;
+      bottom: 16px;
+      right: 36px;
+      left: 36px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      z-index: 30;
+    }
+
+    .nav-buttons { display: flex; gap: 10px; align-items: center; }
+
+    .nav-btn {
+      background: var(--surface);
+      color: #fff;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .nav-btn:hover { background: var(--surface-2); border-color: var(--accent); }
+    .slide-counter { font-family: "JetBrains Mono", monospace; font-size: 12px; color: var(--fg-muted); }
+
+    @media (max-width: 768px) {
+      .grid-2, .grid-3, .grid-4, .roster-grid { grid-template-columns: 1fr; }
+      .slide { padding: 76px 20px 64px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="progress-bar" id="progressBar"></div>
+
+  <div class="slide-deck" role="region" aria-label="Cloud Computing Presentation">
+    <div class="slide-header-brand">
+      <div class="ecu-pill">
+        <img src="../assets/ecu-logo.png" alt="Egyptian Chinese University Logo" />
+      </div>
+      <div class="course-tag">SET 472 &middot; CLOUD COMPUTING</div>
+    </div>
+
+    <!-- Slide 1: Title & Team Roster -->
+    <section class="slide active">
+      <div class="mono" style="margin-bottom: 10px;">EGYPTIAN CHINESE UNIVERSITY &middot; PROJECT NO. 1</div>
+      <h1 class="hero-title">Nova Campus Club Website &amp; Serverless CMS</h1>
+      <p class="subtitle">
+        Static React/TypeScript frontend on private Amazon S3 + CloudFront CDN, serverless Python 3.12 Admin CMS on AWS Lambda &amp; DynamoDB, and automated CI/CD redeployment on every push.
+      </p>
+
+      <div class="grid-2" style="margin-bottom: 12px;">
+        <div class="card card-accent-red">
+          <h3>Course &amp; Project Scope</h3>
+          <p>SET 472 Cloud Computing — Publicly accessible serverless club portal &amp; CMS built across 8 AWS services with IaC, observability, security, and load testing.</p>
+        </div>
+        <div class="card card-accent-cyan">
+          <h3>Architecture Snapshot</h3>
+          <p>Private S3 + CloudFront OAC + SpaRoutingFunction &rarr; API Gateway HTTP API + Cognito JWT &rarr; ARM64 Lambda &rarr; DynamoDB + SNS + CloudWatch.</p>
+        </div>
+      </div>
+
+      <div class="mono" style="margin-top: 8px;">PROJECT TEAM (5 MEMBERS)</div>
+      <div class="roster-grid">
+        <div class="roster-card"><strong>Yousef Badawy</strong><span>192200387</span></div>
+        <div class="roster-card"><strong>Ahmed Essam</strong><span>192200358</span></div>
+        <div class="roster-card"><strong>Abdelrahman Wahid</strong><span>192200397</span></div>
+        <div class="roster-card"><strong>Mohamed Ali</strong><span>122300001</span></div>
+        <div class="roster-card"><strong>Mohamed Khaled</strong><span>122300017</span></div>
+      </div>
+    </section>
+
+    <!-- Slide 2: Brief Requirements & Problem Solved -->
+    <section class="slide">
+      <h2 class="slide-heading">Core Cloud Requirements &amp; Solution</h2>
+      <p class="subtitle">Satisfying all 5 core brief requirements and 7 SET 472 grading rubric criteria with zero always-on servers.</p>
+      <div class="grid-3">
+        <div class="card card-accent-cyan">
+          <div class="mono">01 &middot; OBJECT STORAGE + CDN</div>
+          <h3>Static SPA on S3 + CloudFront</h3>
+          <p>React + Vite static assets and uploaded cover media live in an encrypted, private S3 bucket served globally over HTTPS via CloudFront OAC.</p>
+        </div>
+        <div class="card card-accent-green">
+          <div class="mono">02 &middot; SERVERLESS CMS</div>
+          <h3>Python 3.12 ARM64 Lambda</h3>
+          <p>Throttled API Gateway HTTP API routes <code>/api/*</code> to stateless Lambda handlers for public feeds, admin CRUD, and S3 presigned uploads.</p>
+        </div>
+        <div class="card card-accent-amber">
+          <div class="mono">03 &middot; NOSQL &amp; CI/CD</div>
+          <h3>DynamoDB + GitHub Actions</h3>
+          <p>On-Demand DynamoDB tables with <code>SlugIndex</code> GSI + GitHub Actions auto-testing and redeploying via AWS SAM on every push to <code>main</code>.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Slide 3: End-to-End AWS Architecture (8 Services) -->
+    <section class="slide">
+      <h2 class="slide-heading">8-Service Serverless AWS Architecture</h2>
+      <p class="subtitle">Clean separation of edge caching, dynamic API compute, NoSQL persistence, notifications, and telemetry.</p>
+      <div class="grid-2">
+        <div class="card card-accent-cyan">
+          <h3>Request &amp; Delivery Path</h3>
+          <div class="flow-row">
+            <div class="flow-node">Visitor Browser</div><span class="flow-arrow">&rarr;</span>
+            <div class="flow-node">CloudFront (TLS 1.2+)</div><span class="flow-arrow">&rarr;</span>
+            <div class="flow-node">S3 Static + /media/*</div>
+          </div>
+          <div class="flow-row">
+            <div class="flow-node">/api/* (No Cache)</div><span class="flow-arrow">&rarr;</span>
+            <div class="flow-node">HTTP API + Cognito JWT</div><span class="flow-arrow">&rarr;</span>
+            <div class="flow-node">Lambda (ARM64)</div>
+          </div>
+          <p style="margin-top: 10px;">
+            <strong>SpaRoutingFunction</strong> rewrites extensionless SPA routes to <code>/index.html</code> while preserving true <code>404</code>/<code>401</code> JSON responses from <code>/api/*</code>.
+          </p>
+        </div>
+        <div class="card card-accent-green">
+          <h3>Data, Media &amp; Event Services</h3>
+          <ul>
+            <li><strong>DynamoDB:</strong> <code>ClubContentTable</code> (with <code>SlugIndex</code> &amp; <code>StatusCreatedAtIndex</code>) + <code>ClubAuditTable</code>.</li>
+            <li><strong>S3 Presigned PUT:</strong> Direct browser-to-S3 cover uploads scoped to <code>media/*</code>.</li>
+            <li><strong>SSM Parameter Store:</strong> Passes CloudFront Distribution ID without SAM circular dependencies.</li>
+            <li><strong>SNS &amp; CloudWatch:</strong> Isolated subscriber alerts (<code>ClubUpdatesTopic</code>) vs. ops alarms (<code>ClubOpsAlertsTopic</code>).</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- Slide 4: Security, Encryption & IAM -->
+    <section class="slide">
+      <h2 class="slide-heading">Security, Encryption &amp; Least-Privilege IAM</h2>
+      <p class="subtitle">Defense-in-depth across edge transport, object storage, database encryption, and API authorization.</p>
+      <div class="grid-4">
+        <div class="card card-accent-red">
+          <div class="mono">TRANSPORT</div>
+          <h3>HTTPS &amp; OAC</h3>
+          <p><code>redirect-to-https</code> (TLS 1.2+); S3 blocks all public access, readable solely via CloudFront SigV4 OAC.</p>
+        </div>
+        <div class="card card-accent-cyan">
+          <div class="mono">AUTH</div>
+          <h3>Cognito JWT</h3>
+          <p>All <code>/api/admin/*</code> endpoints enforce Cognito <code>IdToken</code> verification at API Gateway + Lambda.</p>
+        </div>
+        <div class="card card-accent-green">
+          <div class="mono">AT REST</div>
+          <h3>AES-256 &amp; SSE</h3>
+          <p>S3 bucket enforces <code>AES256</code> encryption; both DynamoDB tables enable Server-Side Encryption.</p>
+        </div>
+        <div class="card card-accent-amber">
+          <div class="mono">IAM &amp; ABUSE</div>
+          <h3>Scoped Policies</h3>
+          <p>API throttling (<code>25 RPS / 50 burst</code>), scoped IAM actions, and separated Ops vs. Subscriber SNS topics.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Slide 5: Scalability & Load Testing -->
+    <section class="slide">
+      <h2 class="slide-heading">Scalability &amp; Locust Load Testing</h2>
+      <p class="subtitle">Serverless auto-scaling across CloudFront Edge, Lambda concurrency, and DynamoDB On-Demand verified by <code>loadtest/locustfile.py</code>.</p>
+      <div class="grid-2">
+        <div class="chart-box">
+          <canvas id="loadMixChart"></canvas>
+        </div>
+        <div class="card card-accent-cyan">
+          <h3>Load Test Design (<code>locustfile.py</code>)</h3>
+          <ul>
+            <li><strong>Dynamic Discovery:</strong> <code>on_start()</code> fetches live published slugs via <code>GET /api/content</code>.</li>
+            <li><strong>Traffic Mix:</strong> 60% Home + Feed Sort, 25% Detail Slug Lookup (O(1) <code>SlugIndex</code>), 15% Upcoming Events.</li>
+            <li><strong>Strict Validation:</strong> Asserts <code>200 OK</code> and valid JSON payloads via <code>catch_response=True</code>.</li>
+            <li><strong>Command:</strong> <code>locust -f loadtest/locustfile.py --headless -u 50 -r 10 -t 2m</code></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- Slide 6: Monitoring Dashboard & Operational Alarms -->
+    <section class="slide">
+      <h2 class="slide-heading">CloudWatch Observability &amp; Alarms</h2>
+      <p class="subtitle">Provisioned directly as Infrastructure as Code inside <code>infra/template.yaml</code>.</p>
+      <div class="grid-2">
+        <div class="card card-accent-green">
+          <h3>Operations Dashboard</h3>
+          <ul>
+            <li><strong>Lambda Invocations &amp; Errors:</strong> Real-time Sum metrics per 5-minute window.</li>
+            <li><strong>Latency Percentiles:</strong> <code>p50</code> vs. <code>p95</code> execution duration in milliseconds.</li>
+            <li><strong>Custom Business Metrics:</strong> <code>CloudClubCMS/ContentLifecycleEvents</code> tracking <code>PUBLISHED</code>, <code>CREATED</code>, and <code>DELETED</code> actions.</li>
+          </ul>
+        </div>
+        <div class="card card-accent-red">
+          <h3>Automated Alerting</h3>
+          <ul>
+            <li><strong>LambdaErrorsAlarm:</strong> Fires if <code>Errors &ge; 3</code> within 5 minutes.</li>
+            <li><strong>LambdaP95LatencyAlarm:</strong> Fires if <code>p95 &gt; 2500ms</code> within 5 minutes.</li>
+            <li><strong>Isolated Ops Topic:</strong> Dispatches email alerts to <code>ClubOpsAlertsTopic</code> without leaking infrastructure alerts to public club subscribers.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- Slide 7: IaC & GitHub Actions CI/CD -->
+    <section class="slide">
+      <h2 class="slide-heading">IaC &amp; CI/CD Redeploy on Every Push</h2>
+      <p class="subtitle">Automated quality gates and zero-touch AWS deployment in <code>.github/workflows/deploy.yml</code>.</p>
+      <div class="grid-3">
+        <div class="card card-accent-cyan">
+          <div class="mono">STAGE 1 &middot; VERIFY</div>
+          <h3>Test &amp; Static Build</h3>
+          <p>Every PR &amp; push runs <code>pytest backend/tests -v</code> (11 tests) and <code>npm run build</code> (TypeScript + Vite).</p>
+        </div>
+        <div class="card card-accent-green">
+          <div class="mono">STAGE 2 &middot; SAM DEPLOY</div>
+          <h3>Backend &amp; Infra</h3>
+          <p><code>sam build</code> &amp; <code>sam deploy</code> updates Lambda, DynamoDB, Cognito, API Gateway, CloudFront, and CloudWatch.</p>
+        </div>
+        <div class="card card-accent-red">
+          <div class="mono">STAGE 3 &middot; SYNC &amp; PURGE</div>
+          <h3>S3 + CloudFront</h3>
+          <p>Rebuilds SPA with live Cognito outputs, runs <code>aws s3 sync --delete</code>, and invalidates CloudFront cache.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Slide 8: Monthly Cost Estimate -->
+    <section class="slide">
+      <h2 class="slide-heading">Monthly AWS Cost Estimate</h2>
+      <p class="subtitle">University club scale (~10,000 views/month, 50 admin posts, ~500 emails): <strong>$0.00/mo</strong> in Free Tier, <strong>~$0.46/mo</strong> after 12 months.</p>
+      <div class="grid-2">
+        <div class="chart-box">
+          <canvas id="costChart"></canvas>
+        </div>
+        <div class="card card-accent-amber">
+          <h3>Pay-Per-Use Efficiency</h3>
+          <ul>
+            <li><strong>CloudFront:</strong> 1 TB egress + 10M HTTPS req/mo Always Free ($0.00).</li>
+            <li><strong>Lambda (ARM64):</strong> 1M req + 400K GB-s/mo Always Free ($0.00).</li>
+            <li><strong>DynamoDB:</strong> 25 GB + 25 RCU/WCU Always Free (~$0.15 post-free-tier).</li>
+            <li><strong>Cognito &amp; SNS:</strong> 10K MAUs &amp; 1,000 emails/mo Always Free ($0.00).</li>
+            <li><strong>S3 &amp; HTTP API:</strong> ~$0.03 each after 12-month free tier.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- Slide 9: Live Demo & Summary -->
+    <section class="slide">
+      <h2 class="slide-heading">Live Demo Walkthrough &amp; Rubric Summary</h2>
+      <p class="subtitle">Every SET 472 requirement is live, automated, and reproducible both locally and in AWS.</p>
+      <div class="grid-2">
+        <div class="card card-accent-cyan">
+          <h3>10-Minute Live Demo Flow</h3>
+          <ul>
+            <li><strong>1. Public Portal:</strong> Browse Nova Campus Club stories, events, and campus gallery over CloudFront HTTPS.</li>
+            <li><strong>2. Officer Login:</strong> Authenticate via Cognito JWT and upload a cover photo via S3 Presigned PUT.</li>
+            <li><strong>3. Publish &amp; Notify:</strong> Publish a draft post &rarr; watch SNS alert, CloudFront invalidation, and CloudWatch metrics update.</li>
+            <li><strong>4. CI/CD &amp; Load Test:</strong> Show GitHub Actions deploy run and CloudWatch Operations Dashboard.</li>
+          </ul>
+        </div>
+        <div class="card card-accent-red">
+          <h3>7/7 Rubric Criteria Verified</h3>
+          <ul>
+            <li>Public CloudFront HTTPS application</li>
+            <li>8 managed AWS cloud services</li>
+            <li>Cognito Auth, OAC, TLS 1.2+, AES-256 &amp; scoped IAM</li>
+            <li>Auto-scaling + Locust load test script</li>
+            <li>CloudWatch Dashboard + SNS Alarms</li>
+            <li>AWS SAM IaC + GitHub Actions CI/CD</li>
+            <li>Architecture diagrams + ~$0.00/mo cost model</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <div class="nav-controls">
+      <span class="slide-counter" id="slideCounter">1 / 9</span>
+      <div class="nav-buttons">
+        <button class="nav-btn" id="prevBtn" type="button">&larr; Prev</button>
+        <button class="nav-btn" id="nextBtn" type="button">Next &rarr;</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const slides = Array.from(document.querySelectorAll(".slide"));
+    const progressBar = document.getElementById("progressBar");
+    const slideCounter = document.getElementById("slideCounter");
+    let current = 0;
+
+    function showSlide(index) {
+      current = Math.max(0, Math.min(index, slides.length - 1));
+      slides.forEach((s, i) => s.classList.toggle("active", i === current));
+      progressBar.style.width = `${((current + 1) / slides.length) * 100}%`;
+      slideCounter.textContent = `${current + 1} / ${slides.length}`;
+    }
+
+    document.getElementById("prevBtn").addEventListener("click", () => showSlide(current - 1));
+    document.getElementById("nextBtn").addEventListener("click", () => showSlide(current + 1));
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowRight" || e.key === " ") showSlide(current + 1);
+      if (e.key === "ArrowLeft") showSlide(current - 1);
+    });
+    showSlide(0);
+
+    if (window.Chart) {
+      new Chart(document.getElementById("loadMixChart"), {
+        type: "doughnut",
+        data: {
+          labels: ["Home & Feed Sort (60%)", "Article Detail SlugIdx (25%)", "Upcoming Events (15%)"],
+          datasets: [{
+            data: [60, 25, 15],
+            backgroundColor: ["#06b6d4", "#dc2626", "#10b981"],
+            borderColor: "#10172a",
+            borderWidth: 2
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: "bottom", labels: { color: "#e2e8f0", font: { size: 12 } } },
+            title: { display: true, text: "Locust Traffic Distribution", color: "#fff", font: { size: 14 } }
+          }
+        }
+      });
+
+      new Chart(document.getElementById("costChart"), {
+        type: "bar",
+        data: {
+          labels: ["S3", "CloudFront", "HTTP API", "Lambda", "DynamoDB", "Cognito", "SNS", "CloudWatch"],
+          datasets: [
+            { label: "Free Tier ($/mo)", data: [0, 0, 0, 0, 0, 0, 0, 0], backgroundColor: "#10b981" },
+            { label: "Post-Free-Tier ($/mo)", data: [0.03, 0, 0.03, 0, 0.15, 0, 0, 0.25], backgroundColor: "#06b6d4" }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { labels: { color: "#e2e8f0" } },
+            title: { display: true, text: "Monthly Cost Breakdown ($ USD)", color: "#fff", font: { size: 14 } }
+          },
+          scales: {
+            x: { ticks: { color: "#94a3b8" }, grid: { color: "rgba(148,163,184,0.1)" } },
+            y: { ticks: { color: "#94a3b8" }, grid: { color: "rgba(148,163,184,0.1)" }, beginAtZero: true }
+          }
+        }
+      });
+    }
+  </script>
+</body>
+</html>
