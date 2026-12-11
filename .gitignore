@@ -1,4 +1,4 @@
-# Python
+# Python & C++ binaries
 __pycache__/
 *.py[cod]
 .pytest_cache/
@@ -6,6 +6,7 @@ __pycache__/
 venv/
 backend/data/uploads/
 backend/data/seed_data.json
+backend/cpp_patterns/bin/
 
 # Node / Frontend
 frontend/node_modules/

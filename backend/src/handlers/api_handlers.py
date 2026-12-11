@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
+from src.cpp_bridge import CppPatternsBridge
 from src.patterns.decorator import ApiRequest, ApiResponse, RequestHandler
 from src.patterns.singleton import AppConfig
 from src.services.cms_service import CmsService
@@ -19,6 +20,7 @@ class HealthCheckHandler(RequestHandler):
                 "service": "cloud-club-cms",
                 "env": config.cms_env,
                 "storage_mode": config.cms_storage_mode,
+                "patterns_engine": "cpp17-native" if CppPatternsBridge.is_available() else "python-fallback",
             },
         )
 

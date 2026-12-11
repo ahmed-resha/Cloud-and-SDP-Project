@@ -1,12 +1,14 @@
-"""CmsService orchestrating Factory, Strategy, Observer, and Repository components."""
+"""CmsService orchestrating C++17 GoF Patterns (with Python fallback) and AWS/Local storage."""
 
 from __future__ import annotations
 
 import hmac
+import logging
 import re
 import uuid
 from typing import Any
 
+from src.cpp_bridge import CppPatternsBridge
 from src.exceptions import NotFoundError, UnauthorizedError, ValidationError
 from src.patterns.factory import Announcement, ClubEvent, ContentFactory, ContentItem, utc_now_iso
 from src.patterns.observer import (
@@ -26,6 +28,7 @@ from src.repositories.content_repository import (
 )
 
 EMAIL_REGEX = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$")
+logger = logging.getLogger("cloud_club_cms.service")
 
 
 class CmsService:
@@ -57,6 +60,68 @@ class CmsService:
             self._publisher.attach(CloudFrontInvalidationObserver(self._clients, self._config))
             self._publisher.attach(CloudWatchMetricObserver(self._clients, self._config))
 
+    def _rank_with_strategy(self, items: list[ContentItem], sort_key: str, now_iso: str) -> list[dict[str, Any]]:
+        if CppPatternsBridge.is_available() and items:
+            raw_dicts = [item.to_dict() for item in items]
+            return CppPatternsBridge.strategy_sort(raw_dicts, sort_key=sort_key, now_iso=now_iso)
+        strategy = StrategyRegistry.get(sort_key)
+        ranked = ContentFeedService(strategy).rank(items)
+        return [item.to_dict() for item in ranked]
+
+    def _dispatch_lifecycle_event(
+        self,
+        event_type: str,
+        content_dict: dict[str, Any],
+        actor_email: str,
+        timestamp: str,
+    ) -> list[str]:
+        if CppPatternsBridge.is_available():
+            report = CppPatternsBridge.observer_dispatch(event_type, content_dict, actor_email, timestamp)
+            warnings = list(report.get("warnings", []))
+            try:
+                if report.get("audit_entry"):
+                    self._repo.save_audit(report["audit_entry"])
+            except Exception as exc:
+                warnings.append(f"Audit persistence failed: {exc}")
+
+            if self._config.cms_storage_mode == "dynamodb":
+                if report.get("sns_should_notify") and self._config.sns_topic_arn:
+                    try:
+                        self._clients.sns_client().publish(
+                            TopicArn=self._config.sns_topic_arn,
+                            Subject=report["sns_subject"],
+                            Message=report["sns_message"],
+                        )
+                    except Exception as exc:
+                        warnings.append(f"SNS publish failed: {exc}")
+                if report.get("cloudfront_should_invalidate"):
+                    try:
+                        CloudFrontInvalidationObserver(self._clients, self._config).update(
+                            ContentLifecycleEvent(event_type, content_dict, actor_email, timestamp)
+                        )
+                    except Exception as exc:
+                        warnings.append(f"CloudFront invalidation failed: {exc}")
+                if report.get("cloudwatch_metric_name"):
+                    try:
+                        CloudWatchMetricObserver(self._clients, self._config).update(
+                            ContentLifecycleEvent(event_type, content_dict, actor_email, timestamp)
+                        )
+                    except Exception as exc:
+                        warnings.append(f"CloudWatch metric failed: {exc}")
+            elif report.get("sns_should_notify"):
+                logger.info("[C++17 Observer -> LOCAL SNS] %s", report.get("sns_subject"))
+
+            return warnings
+
+        return self._publisher.notify(
+            ContentLifecycleEvent(
+                event_type=event_type,
+                content=content_dict,
+                actor_email=actor_email,
+                timestamp=timestamp,
+            )
+        )
+
     def list_public_content(
         self,
         content_type: str = "all",
@@ -65,17 +130,13 @@ class CmsService:
     ) -> list[dict[str, Any]]:
         now_iso = utc_now_iso()
         items = self._repo.list_items(status="PUBLISHED")
-        # Hide expired announcements from public feeds
         items = [
             item
             for item in items
             if not (isinstance(item, Announcement) and item.expires_at and item.expires_at < now_iso)
         ]
         items = self._filter_items(items, content_type=content_type, query=query)
-        strategy = StrategyRegistry.get(sort_key)
-        feed_service = ContentFeedService(strategy)
-        ranked = feed_service.rank(items)
-        return [item.to_dict() for item in ranked]
+        return self._rank_with_strategy(items, sort_key=sort_key, now_iso=now_iso)
 
     def get_public_item(self, identifier: str, track_view: bool = True) -> dict[str, Any]:
         item = self._repo.get_by_id_or_slug(identifier)
@@ -153,11 +214,10 @@ class CmsService:
         if status_filter.upper() in {"DRAFT", "PUBLISHED"}:
             filtered = [i for i in all_items if i.status == status_filter.upper()]
 
-        feed_service = ContentFeedService(StrategyRegistry.get(sort_key))
-        ranked = feed_service.rank(filtered)
+        ranked_dicts = self._rank_with_strategy(filtered, sort_key=sort_key, now_iso=now_iso)
 
         return {
-            "items": [item.to_dict() for item in ranked],
+            "items": ranked_dicts,
             "stats": {
                 "published_count": published_count,
                 "draft_count": draft_count,
@@ -170,22 +230,28 @@ class CmsService:
 
     def create_content(self, payload: dict[str, Any], actor_email: str) -> dict[str, Any]:
         content_type = str(payload.get("content_type", "")).strip().lower()
-        item = ContentFactory.create(content_type, payload, created_by=actor_email)
+        now_iso = utc_now_iso()
+
+        if CppPatternsBridge.is_available():
+            cpp_dict = CppPatternsBridge.factory_create(
+                content_type=content_type,
+                payload=payload,
+                created_by=actor_email,
+                now_iso=now_iso,
+            )
+            item = ContentFactory.from_record(cpp_dict)
+        else:
+            item = ContentFactory.create(content_type, payload, created_by=actor_email)
+
         existing_slug = self._repo.get_by_id_or_slug(item.slug)
         if existing_slug is not None:
             raise ValidationError(f"Slug '{item.slug}' is already used by another post.")
 
         self._repo.save_item(item)
+        item_dict = item.to_dict()
         event_type = "PUBLISHED" if item.status == "PUBLISHED" else "CREATED"
-        warnings = self._publisher.notify(
-            ContentLifecycleEvent(
-                event_type=event_type,
-                content=item.to_dict(),
-                actor_email=actor_email,
-                timestamp=utc_now_iso(),
-            )
-        )
-        return {"item": item.to_dict(), "warnings": warnings}
+        warnings = self._dispatch_lifecycle_event(event_type, item_dict, actor_email, now_iso)
+        return {"item": item_dict, "warnings": warnings}
 
     def update_content(self, item_id: str, payload: dict[str, Any], actor_email: str) -> dict[str, Any]:
         existing = self._repo.get_by_id_or_slug(item_id)
@@ -208,29 +274,16 @@ class CmsService:
         else:
             event_type = "UPDATED"
 
-        warnings = self._publisher.notify(
-            ContentLifecycleEvent(
-                event_type=event_type,
-                content=updated.to_dict(),
-                actor_email=actor_email,
-                timestamp=utc_now_iso(),
-            )
-        )
-        return {"item": updated.to_dict(), "warnings": warnings}
+        item_dict = updated.to_dict()
+        warnings = self._dispatch_lifecycle_event(event_type, item_dict, actor_email, utc_now_iso())
+        return {"item": item_dict, "warnings": warnings}
 
     def delete_content(self, item_id: str, actor_email: str) -> dict[str, Any]:
         deleted = self._repo.delete_item(item_id)
         if deleted is None:
             raise NotFoundError(f"Content '{item_id}' not found.")
 
-        warnings = self._publisher.notify(
-            ContentLifecycleEvent(
-                event_type="DELETED",
-                content=deleted.to_dict(),
-                actor_email=actor_email,
-                timestamp=utc_now_iso(),
-            )
-        )
+        warnings = self._dispatch_lifecycle_event("DELETED", deleted.to_dict(), actor_email, utc_now_iso())
         return {"deleted_id": deleted.id, "warnings": warnings}
 
     def create_presigned_upload(self, filename: str, content_type: str) -> dict[str, Any]:

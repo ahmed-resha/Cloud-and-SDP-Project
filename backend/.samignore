@@ -1,5 +1,6 @@
 tests/
 data/
+cpp_patterns/bin/
 local_server.py
 requirements-dev.txt
 __pycache__/

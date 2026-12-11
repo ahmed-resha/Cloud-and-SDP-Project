@@ -94,14 +94,21 @@ flowchart LR
     CW -->|"Ops Alert"| OpsSNS["SNS ClubOpsAlertsTopic"]
 ```
 
-### 2.2 User Classes and Characteristics
+### 2.2 Cloud Service Model & Deployment Model
+- **Cloud Deployment Model — Public Cloud (AWS):** All compute, storage, CDN, authentication, database, and observability resources run on Amazon Web Services' multi-tenant public cloud infrastructure (`us-east-1` default), accessible globally via a public HTTPS CloudFront URL (`https://<distribution-id>.cloudfront.net`).
+- **Cloud Service Model — Serverless / FaaS + Managed PaaS:**
+  - **FaaS (Function-as-a-Service):** `AWS Lambda` (`CmsApiFunction`, Python 3.12 ARM64) executes event-driven backend API logic on demand with zero persistent VMs or OS patching.
+  - **Managed PaaS / Cloud Services:** `Amazon S3` (object storage), `Amazon CloudFront` (CDN), `API Gateway HTTP API`, `Amazon DynamoDB` (managed NoSQL), `Amazon Cognito` (managed identity/auth), `Amazon SNS` (pub/sub messaging), and `Amazon CloudWatch` (telemetry & alerting).
+  - **Rationale:** Combining FaaS + Managed PaaS eliminates idle server costs (**$0.00/mo** Free Tier), removes OS administration overhead, and provides automatic horizontal scaling under traffic spikes.
+
+### 2.3 User Classes and Characteristics
 | User Class | Authentication | Primary Responsibilities |
 | :--- | :--- | :--- |
 | **Public Visitor** | Unauthenticated (Public) | Browse homepage, news, events, view article details, sort feeds, subscribe email to club alerts. |
 | **Club Officer (Admin)** | Cognito User Pool JWT | Sign in to `/admin`, upload cover images directly to S3, create/edit/publish/unpublish/delete posts, inspect activity audit log. |
-| **Cloud / DevOps Maintainer** | GitHub + AWS IAM | Push code to `main` triggering GitHub Actions CI/CD, monitor CloudWatch dashboards, run Locust load tests. |
+| **Cloud / DevOps Maintainer** | AWS IAM + SAM CLI | Deploy stack via `sam build` & `sam deploy --guided`, sync static frontend to S3, monitor CloudWatch dashboards, run Locust load tests. |
 
-### 2.3 Operating Environment & Constraints
+### 2.4 Operating Environment & Constraints
 - **Cloud Runtime:** AWS Region (default `us-east-1`), Python 3.12 on ARM64 Graviton2 Lambda (`256 MB` memory, `15s` timeout).
 - **Client Browsers:** Modern evergreen desktop and mobile browsers (Chrome, Edge, Safari, Firefox) at `375px` to `1440px+` viewports.
 - **Cost Constraint:** Must operate within **AWS Free Tier (~$0.00/month)** at university club scale (~10,000 views/month).
@@ -186,4 +193,4 @@ flowchart LR
 | Scalability & load test | `loadtest/locustfile.py` (60% home/feed, 25% detail, 15% events) |
 | Monitoring dashboard & alert | `ClubCmsOperationsDashboard` + `LambdaErrorsAlarm` + `LambdaP95LatencyAlarm` |
 | CI/CD or IaC | Both `infra/template.yaml` (SAM) and `.github/workflows/deploy.yml` |
-| Architecture & cost estimate | Architecture diagrams + **$0.00/mo** Free Tier (~$0.46/mo post-free-tier) |
+| Architecture, service & deployment model, cost estimate | Architecture diagram + Public Cloud (AWS) + Serverless FaaS/Managed PaaS model + **$0.00/mo** Free Tier (~$0.46/mo post-free-tier) |

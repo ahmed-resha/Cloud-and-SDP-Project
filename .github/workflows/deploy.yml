@@ -27,6 +27,11 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r backend/requirements-dev.txt
 
+      - name: Compile & test C++17 GoF patterns engine
+        run: |
+          make -C backend/cpp_patterns all
+          make -C backend/cpp_patterns test
+
       - name: Run Python OOP & Lambda API tests
         run: pytest backend/tests -v
 

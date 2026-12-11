@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Software Design Patterns — GoF Patterns in Nova Campus Club CMS</title>
+  <title>Software Design Patterns (C++17) — GoF Patterns in Nova Campus Club CMS</title>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -167,7 +167,7 @@
       border-radius: 10px;
       padding: 12px 14px;
       font-family: "JetBrains Mono", monospace;
-      font-size: 11.5px;
+      font-size: 11px;
       color: #e2e8f0;
       overflow-x: auto;
       line-height: 1.45;
@@ -238,20 +238,20 @@
 <body>
   <div class="progress-bar" id="progressBar"></div>
 
-  <div class="slide-deck" role="region" aria-label="Software Design Patterns Presentation">
+  <div class="slide-deck" role="region" aria-label="Software Design Patterns C++17 Presentation">
     <div class="slide-header-brand">
       <div class="ecu-pill">
         <img src="../assets/ecu-logo.png" alt="Egyptian Chinese University Logo" />
       </div>
-      <div class="course-tag">SOFTWARE DESIGN PATTERNS</div>
+      <div class="course-tag">SOFTWARE DESIGN PATTERNS &middot; C++17</div>
     </div>
 
     <!-- Slide 1: Title & 6-Member Roster -->
     <section class="slide active">
-      <div class="mono" style="margin-bottom: 10px;">EGYPTIAN CHINESE UNIVERSITY &middot; OOP ARCHITECTURE</div>
-      <h1 class="hero-title">5 GoF Design Patterns in a Serverless CMS</h1>
+      <div class="mono" style="margin-bottom: 10px;">EGYPTIAN CHINESE UNIVERSITY &middot; C++17 OOP ARCHITECTURE</div>
+      <h1 class="hero-title">5 GoF Design Patterns in C++17</h1>
       <p class="subtitle">
-        Applying <strong>Singleton</strong>, <strong>Factory</strong>, <strong>Strategy</strong>, <strong>Observer</strong>, and <strong>Decorator</strong> pragmatically in Python 3.12 (<code>abc.ABC</code>) to eliminate boilerplate and enforce SOLID architecture.
+        Implementing <strong>Singleton</strong>, <strong>Factory</strong>, <strong>Strategy</strong>, <strong>Observer</strong>, and <strong>Decorator</strong> in pure C++17 (<code>= 0</code> interfaces, RAII smart pointers, <code>std::mutex</code>) integrated into our Nova Campus Club CMS.
       </p>
 
       <div class="mono" style="margin-top: 6px;">PROJECT TEAM (6 MEMBERS)</div>
@@ -265,25 +265,25 @@
       </div>
     </section>
 
-    <!-- Slide 2: Motivation -->
+    <!-- Slide 2: Motivation & Hybrid C++17 Bridge -->
     <section class="slide">
-      <h2 class="slide-heading">Why GoF Patterns in a Serverless Backend?</h2>
-      <p class="subtitle">Turning raw Lambda scripts into maintainable, extensible, unit-testable object-oriented software.</p>
+      <h2 class="slide-heading">Why C++17 + Hybrid Cloud Integration?</h2>
+      <p class="subtitle">Clean C++17 object-oriented domain engine compiled natively and invoked by the CMS backend.</p>
       <div class="grid-3">
         <div class="card card-red">
           <div class="mono">THE PROBLEM</div>
           <h3>Unstructured Handlers</h3>
-          <p>Procedural serverless endpoints mix auth checks, JSON validation, <code>if/elif</code> entity parsing, sorting, and SNS/CloudFront calls into one brittle function.</p>
+          <p>Procedural endpoints mix auth checks, JSON validation, <code>if/elif</code> entity parsing, sorting, and notification logic into brittle code.</p>
         </div>
         <div class="card card-violet">
-          <div class="mono">THE SOLUTION</div>
-          <h3>Pragmatic GoF Core</h3>
-          <p>Each pattern solves one real architectural pain point in 50–120 lines using strict <code>abc.ABC</code> contracts.</p>
+          <div class="mono">THE C++17 CORE</div>
+          <h3>RAII &amp; Pure Virtual Interfaces</h3>
+          <p>All 5 GoF patterns live in pure standard C++17 headers (<code>backend/cpp_patterns/include/</code>) using <code>std::unique_ptr</code> &amp; <code>std::shared_ptr</code>.</p>
         </div>
         <div class="card card-emerald">
-          <div class="mono">THE PAYOFF</div>
-          <h3>Zero-AWS Testability</h3>
-          <p>All 5 patterns run 100% locally offline and pass isolated <code>unittest</code> / <code>pytest</code> suites in &lt;0.15 seconds.</p>
+          <div class="mono">THE BRIDGE</div>
+          <h3><code>cms_patterns_engine.exe</code></h3>
+          <p><code>CppPatternsBridge</code> routes Factory, Strategy, Observer, and Decorator calls directly into the compiled C++17 engine.</p>
         </div>
       </div>
     </section>
@@ -291,19 +291,19 @@
     <!-- Slide 3: Pattern Landscape & Chart -->
     <section class="slide">
       <h2 class="slide-heading">Pattern Coverage Across GoF Categories</h2>
-      <p class="subtitle">Balanced coverage across Creational, Structural, and Behavioral patterns inside <code>backend/src/patterns/</code>.</p>
+      <p class="subtitle">Balanced coverage across Creational, Behavioral, and Structural patterns in <code>backend/cpp_patterns/include/</code>.</p>
       <div class="grid-2">
         <div class="chart-box">
           <canvas id="patternChart"></canvas>
         </div>
         <div class="card card-violet">
-          <h3>Pattern-to-Responsibility Map</h3>
+          <h3>Pattern-to-Header Map</h3>
           <ul>
-            <li><strong>Singleton (Creational):</strong> Warm <code>boto3</code> client &amp; config reuse.</li>
-            <li><strong>Factory (Creational):</strong> Polymorphic <code>NewsArticle</code>, <code>Announcement</code>, <code>ClubEvent</code>.</li>
-            <li><strong>Strategy (Behavioral):</strong> Interchangeable feed-ranking algorithms.</li>
-            <li><strong>Observer (Behavioral):</strong> Fault-isolated publish side-effect fan-out.</li>
-            <li><strong>Decorator (Structural):</strong> Composable HTTP middleware pipeline.</li>
+            <li><strong>Singleton (<code>singleton.hpp</code>):</strong> Thread-safe <code>AppConfig</code> via <code>std::mutex</code>.</li>
+            <li><strong>Factory (<code>factory.hpp</code>):</strong> Polymorphic <code>NewsArticle</code>, <code>Announcement</code>, <code>ClubEvent</code>.</li>
+            <li><strong>Strategy (<code>strategy.hpp</code>):</strong> Interchangeable <code>FeedSortStrategy</code> classes.</li>
+            <li><strong>Observer (<code>observer.hpp</code>):</strong> Fault-isolated publish fan-out via <code>ContentEventPublisher</code>.</li>
+            <li><strong>Decorator (<code>decorator.hpp</code>):</strong> Composable <code>HandlerDecorator</code> chain.</li>
           </ul>
         </div>
       </div>
@@ -312,158 +312,165 @@
     <!-- Slide 4: Singleton Pattern -->
     <section class="slide">
       <h2 class="slide-heading">1. Singleton Pattern (Creational)</h2>
-      <p class="subtitle"><code>backend/src/patterns/singleton.py</code> — <code>AppConfig</code> &amp; <code>CloudClientManager</code></p>
+      <p class="subtitle"><code>backend/cpp_patterns/include/singleton.hpp</code> — <code>club_cms::AppConfig</code></p>
       <div class="grid-2">
         <div class="card card-violet">
-          <h3>Problem &amp; Design</h3>
+          <h3>Problem &amp; C++17 Design</h3>
           <ul>
-            <li><strong>Cloud Problem:</strong> Recreating <code>boto3</code> clients per Lambda invocation wastes 80–150ms of TLS handshake latency.</li>
-            <li><strong>Thread Safety:</strong> Double-checked <code>threading.Lock()</code> ensures one shared instance per container.</li>
-            <li><strong>Testability:</strong> <code>override_client()</code> &amp; <code>reset_for_testing()</code> allow clean mock injection.</li>
+            <li><strong>Deleted Copy/Move:</strong> Prevents accidental duplication of shared configuration state.</li>
+            <li><strong>Thread Safety:</strong> <code>std::lock_guard&lt;std::mutex&gt;</code> guards lazy initialization inside <code>getInstance()</code>.</li>
+            <li><strong>RAII Cleanup:</strong> Managed via <code>std::unique_ptr&lt;AppConfig&gt;</code> with <code>resetForTesting()</code>.</li>
           </ul>
         </div>
-        <pre>class CloudClientManager:
-    _instance = None
-    _lock = threading.Lock()
+        <pre>class AppConfig {
+public:
+    AppConfig(const AppConfig&amp;) = delete;
+    AppConfig&amp; operator=(const AppConfig&amp;) = delete;
 
-    @classmethod
-    def get_instance(cls):
-        if cls._instance is None:
-            with cls._lock:
-                if cls._instance is None:
-                    cls._instance = cls()
-        return cls._instance</pre>
+    static AppConfig&amp; getInstance() {
+        std::lock_guard&lt;std::mutex&gt; guard(mutex_);
+        if (!instance_) instance_.reset(new AppConfig());
+        return *instance_;
+    }
+private:
+    inline static std::unique_ptr&lt;AppConfig&gt; instance_{};
+    inline static std::mutex mutex_{};
+};</pre>
       </div>
     </section>
 
     <!-- Slide 5: Factory Pattern -->
     <section class="slide">
       <h2 class="slide-heading">2. Factory Pattern (Creational)</h2>
-      <p class="subtitle"><code>backend/src/patterns/factory.py</code> — <code>ContentItem(ABC)</code> &amp; <code>ContentFactory</code></p>
+      <p class="subtitle"><code>backend/cpp_patterns/include/factory.hpp</code> — <code>ContentItem</code> &amp; <code>ContentFactory</code></p>
       <div class="grid-2">
         <div class="card card-emerald">
           <h3>Polymorphic Entities</h3>
           <ul>
-            <li><strong>NewsArticle:</strong> <code>summary</code>, <code>author_name</code>, <code>tags</code>, <code>reading_time_min</code>.</li>
-            <li><strong>Announcement:</strong> <code>priority</code> (<code>INFO|IMPORTANT|URGENT</code>), <code>expires_at</code>, <code>is_pinned</code>.</li>
-            <li><strong>ClubEvent:</strong> <code>event_date</code> (UTC ISO-8601), <code>location</code>, <code>capacity</code>, safe <code>registration_url</code>.</li>
-            <li><strong>Open/Closed:</strong> Registering a 4th type only adds a subclass to <code>_REGISTRY</code>.</li>
+            <li><strong>Abstract Base:</strong> Pure virtual <code>validate()</code>, <code>typeMetadata()</code>, and <code>searchableText()</code>.</li>
+            <li><strong>Concrete Subclasses:</strong> <code>NewsArticle</code>, <code>Announcement</code>, and <code>ClubEvent</code> marked <code>final</code>.</li>
+            <li><strong>Security Built-In:</strong> Blocks <code>javascript:</code> / <code>data:</code> URLs and invalid integers via <code>ValidationException</code>.</li>
           </ul>
         </div>
-        <pre>class ContentFactory:
-    _REGISTRY = {
-        "news": NewsArticle,
-        "announcement": Announcement,
-        "event": ClubEvent,
-    }
+        <pre>class ContentItem {
+public:
+    virtual ~ContentItem() = default;
+    virtual void validate() const = 0;
+    virtual mini_json::Object typeMetadata() const = 0;
+};
 
-    @classmethod
-    def create(cls, content_type, payload, created_by):
-        item_cls = cls._REGISTRY.get(content_type)
-        ...
-        item.validate()
-        return item</pre>
+class ContentFactory {
+public:
+    static std::unique_ptr&lt;ContentItem&gt; create(
+        const std::string&amp; contentType,
+        const mini_json::Object&amp; payload,
+        const std::string&amp; createdBy,
+        const std::string&amp; nowIso);
+};</pre>
       </div>
     </section>
 
     <!-- Slide 6: Strategy Pattern -->
     <section class="slide">
       <h2 class="slide-heading">3. Strategy Pattern (Behavioral)</h2>
-      <p class="subtitle"><code>backend/src/patterns/strategy.py</code> — <code>FeedSortStrategy(ABC)</code> &amp; <code>ContentFeedService</code></p>
+      <p class="subtitle"><code>backend/cpp_patterns/include/strategy.hpp</code> — <code>FeedSortStrategy</code> &amp; <code>ContentFeedService</code></p>
       <div class="grid-2">
         <div class="card card-amber">
           <h3>Interchangeable Feed Ranking</h3>
           <ul>
-            <li><strong>NewestFirstStrategy:</strong> Sorts descending by <code>published_at</code>.</li>
-            <li><strong>FeaturedPriorityStrategy:</strong> Ranks active pinned/urgent announcements &amp; featured items first (ignoring expired notices).</li>
-            <li><strong>UpcomingEventStrategy:</strong> Orders future events ascending, then past events descending.</li>
+            <li><strong>NewestFirstStrategy:</strong> Descending by <code>publishedAt</code> / <code>createdAt</code>.</li>
+            <li><strong>FeaturedPriorityStrategy:</strong> Ranks active (unexpired) pinned/urgent announcements &amp; featured posts first.</li>
+            <li><strong>UpcomingEventStrategy:</strong> Orders future events ascending ahead of past events.</li>
             <li><strong>PopularViewsStrategy:</strong> Ranks by <code>views</code> descending.</li>
           </ul>
         </div>
-        <pre>class ContentFeedService:
-    def __init__(self, strategy=None):
-        self._strategy = strategy or NewestFirstStrategy()
+        <pre>class FeedSortStrategy {
+public:
+    virtual ~FeedSortStrategy() = default;
+    virtual std::vector&lt;std::shared_ptr&lt;ContentItem&gt;&gt; sort(
+        const std::vector&lt;std::shared_ptr&lt;ContentItem&gt;&gt;&amp; items,
+        const std::string&amp; nowIso) const = 0;
+};
 
-    def set_strategy(self, strategy: FeedSortStrategy):
-        self._strategy = strategy
-
-    def rank(self, items: list[ContentItem]):
-        return self._strategy.sort(items)</pre>
+class ContentFeedService {
+    std::unique_ptr&lt;FeedSortStrategy&gt; strategy_;
+public:
+    void setStrategy(std::unique_ptr&lt;FeedSortStrategy&gt; s);
+    auto rank(const auto&amp; items, const std::string&amp; now) const;
+};</pre>
       </div>
     </section>
 
     <!-- Slide 7: Observer Pattern -->
     <section class="slide">
       <h2 class="slide-heading">4. Observer Pattern (Behavioral)</h2>
-      <p class="subtitle"><code>backend/src/patterns/observer.py</code> — <code>PublishObserver(ABC)</code> &amp; <code>ContentEventPublisher</code></p>
+      <p class="subtitle"><code>backend/cpp_patterns/include/observer.hpp</code> — <code>PublishObserver</code> &amp; <code>ContentEventPublisher</code></p>
       <div class="grid-2">
         <div class="card card-cyan">
           <h3>Fault-Isolated Side-Effect Fan-Out</h3>
           <ul>
-            <li><strong>AuditLogObserver:</strong> Writes immutable history to <code>ClubAuditTable</code>.</li>
-            <li><strong>SnsSubscriberObserver:</strong> Emails subscribers when status becomes <code>PUBLISHED</code>.</li>
-            <li><strong>CloudFrontInvalidationObserver:</strong> Purges <code>/</code>, <code>/index.html</code>, <code>/media/*</code> via SSM Distribution ID.</li>
-            <li><strong>CloudWatchMetricObserver:</strong> Emits custom <code>ContentLifecycleEvents</code> count.</li>
+            <li><strong>4 Concrete Observers:</strong> <code>AuditLogObserver</code>, <code>SnsSubscriberObserver</code>, <code>CloudFrontInvalidationObserver</code>, and <code>CloudWatchMetricObserver</code>.</li>
+            <li><strong>Fault Isolation:</strong> Each <code>observer-&gt;update(event)</code> runs inside <code>try/catch</code> so one failure never blocks sibling observers.</li>
           </ul>
         </div>
-        <pre>class ContentEventPublisher:
-    def notify(self, event: ContentLifecycleEvent):
-        warnings = []
-        for observer in list(self._observers):
-            try:
-                observer.update(event)
-            except Exception as exc:
-                warnings.append(f"{observer.__class__.__name__}: {exc}")
-        return warnings</pre>
+        <pre>class ContentEventPublisher {
+public:
+    std::vector&lt;std::string&gt; notify(const ContentLifecycleEvent&amp; e) const {
+        std::vector&lt;std::string&gt; warnings;
+        for (const auto&amp; observer : observers_) {
+            try { observer-&gt;update(e); }
+            catch (const std::exception&amp; ex) {
+                warnings.push_back(ex.what());
+            }
+        }
+        return warnings;
+    }
+};</pre>
       </div>
     </section>
 
     <!-- Slide 8: Decorator Pattern -->
     <section class="slide">
       <h2 class="slide-heading">5. Decorator Pattern (Structural)</h2>
-      <p class="subtitle"><code>backend/src/patterns/decorator.py</code> — <code>RequestHandler(ABC)</code> &amp; <code>HandlerDecorator(ABC)</code></p>
+      <p class="subtitle"><code>backend/cpp_patterns/include/decorator.hpp</code> — <code>RequestHandler</code> &amp; <code>HandlerDecorator</code></p>
       <div class="grid-2">
         <div class="card card-red">
-          <h3>Composable Middleware Pipeline</h3>
+          <h3>Composable C++17 Middleware Chain</h3>
           <ul>
-            <li><strong>StructuredLoggingDecorator (Outer):</strong> Logs accurate status (`2xx`, `4xx`, `5xx`) and latency in ms.</li>
-            <li><strong>ErrorBoundaryDecorator:</strong> Converts domain errors cleanly and masks 500 tracebacks.</li>
-            <li><strong>CognitoAuthDecorator:</strong> Verifies Cognito JWT or HMAC-signed local admin tokens.</li>
-            <li><strong>SchemaValidationDecorator:</strong> Parses JSON and enforces required fields before handler execution.</li>
+            <li><strong>StructuredLoggingDecorator:</strong> Measures latency with <code>std::chrono::steady_clock</code>.</li>
+            <li><strong>ErrorBoundaryDecorator:</strong> Converts <code>CmsException</code> to <code>400/401/404</code> and masks <code>500</code> errors.</li>
+            <li><strong>CognitoAuthDecorator &amp; SchemaValidationDecorator:</strong> Auth &amp; JSON field enforcement.</li>
           </ul>
         </div>
-        <pre>def _wrap_admin(handler, required_fields=None):
-    inner = (
-        SchemaValidationDecorator(handler, required_fields)
-        if required_fields is not None else handler
-    )
-    authed = CognitoAuthDecorator(inner)
-    return StructuredLoggingDecorator(
-        ErrorBoundaryDecorator(authed)
-    )</pre>
+        <pre>auto chain = std::make_unique&lt;StructuredLoggingDecorator&gt;(
+    std::make_unique&lt;ErrorBoundaryDecorator&gt;(
+        std::make_unique&lt;CognitoAuthDecorator&gt;(
+            std::make_unique&lt;SchemaValidationDecorator&gt;(
+                std::make_unique&lt;EchoHandler&gt;(),
+                std::vector&lt;std::string&gt;{"title"}))));</pre>
       </div>
     </section>
 
     <!-- Slide 9: SOLID Alignment & Verification -->
     <section class="slide">
-      <h2 class="slide-heading">SOLID Alignment &amp; Verification</h2>
-      <p class="subtitle">Every pattern is verified by isolated unit tests and end-to-end HTTP security assertions.</p>
+      <h2 class="slide-heading">SOLID Alignment &amp; C++17 Verification</h2>
+      <p class="subtitle">Compiled with <code>g++ -std=c++17 -Wall -Wextra</code> and verified end-to-end across C++ and Python bridge tests.</p>
       <div class="grid-2">
         <div class="card card-emerald">
-          <h3>SOLID Principles Satisfied</h3>
+          <h3>SOLID &amp; RAII Guarantees</h3>
           <ul>
-            <li><strong>Single Responsibility:</strong> Auth, logging, sorting, validation, and notifications live in dedicated classes.</li>
-            <li><strong>Open/Closed:</strong> Add new content types, sort strategies, or observers without editing <code>CmsService</code> core logic.</li>
-            <li><strong>Liskov Substitution:</strong> All concrete strategies, items, observers, and decorators honor their base ABCs.</li>
-            <li><strong>Dependency Inversion:</strong> High-level services depend on <code>ContentRepository(ABC)</code> &amp; <code>PublishObserver(ABC)</code>.</li>
+            <li><strong>Single Responsibility:</strong> Each pattern header isolates one concern cleanly.</li>
+            <li><strong>Open/Closed:</strong> Extend via new subclasses without modifying <code>ContentFeedService</code> or <code>ContentEventPublisher</code>.</li>
+            <li><strong>RAII Smart Pointers:</strong> <code>std::unique_ptr</code> &amp; <code>std::shared_ptr</code> prevent memory leaks.</li>
+            <li><strong>Zero External Deps:</strong> Compiles cleanly on Windows, macOS, and Linux.</li>
           </ul>
         </div>
         <div class="card card-violet">
-          <h3>Automated Verification Results</h3>
+          <h3>Verified Test Suites</h3>
           <ul>
-            <li><strong>11 / 11 Unit &amp; Integration Tests Pass</strong> (<code>unittest</code> / <code>pytest</code>) in <code>0.137s</code>.</li>
-            <li><strong>12 / 12 HTTP Smoke Assertions Pass</strong> (forged token <code>401</code>, XSS URL <code>400</code>, Draft&rarr;Publish observer fan-out).</li>
-            <li><strong>Full Traceability:</strong> Documented in <code>docs/srs/SRS-Software-Design-Patterns.md</code>.</li>
+            <li><strong>C++17 Native Suite (<code>test_patterns.exe</code>):</strong> All 5 GoF patterns verified with assertions.</li>
+            <li><strong>Hybrid Bridge Suite (<code>test_cpp_bridge.py</code>):</strong> Confirms <code>patterns_engine == "cpp17-native"</code> and end-to-end integration.</li>
+            <li><strong>SRS &amp; PDF:</strong> Documented in <code>docs/srs/SRS-Software-Design-Patterns.pdf</code>.</li>
           </ul>
         </div>
       </div>
@@ -505,8 +512,8 @@
         data: {
           labels: ["Singleton", "Factory", "Strategy", "Observer", "Decorator"],
           datasets: [{
-            label: "Concrete Classes / Implementations",
-            data: [2, 3, 4, 4, 4],
+            label: "C++17 Classes / Implementations",
+            data: [1, 3, 4, 4, 4],
             backgroundColor: ["#a78bfa", "#34d399", "#fbbf24", "#22d3ee", "#f87171"],
             borderRadius: 8
           }]
@@ -516,7 +523,7 @@
           maintainAspectRatio: false,
           plugins: {
             legend: { display: false },
-            title: { display: true, text: "Concrete Participants per GoF Pattern", color: "#fff", font: { size: 14 } }
+            title: { display: true, text: "Concrete C++17 Participants per GoF Pattern", color: "#fff", font: { size: 14 } }
           },
           scales: {
             x: { ticks: { color: "#cbd5e1" }, grid: { color: "rgba(167,139,250,0.1)" } },
