@@ -23,9 +23,8 @@
 | 1 | **Yousef Badawy** | `192200387` |
 | 2 | **Ahmed Essam** | `192200358` |
 | 3 | **Abdelrahman Wahid** | `192200397` |
-| 4 | **Osama Mohamed** | `192200111` |
-| 5 | **Mohamed Ali** | `122300001` |
-| 6 | **Mohamed Khaled** | `122300017` |
+| 4 | **Mohamed Ali** | `122300001` |
+| 5 | **Mohamed Khaled** | `122300017` |
 
 ---
 
